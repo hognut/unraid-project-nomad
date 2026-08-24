@@ -1,0 +1,35 @@
+<Container version="2">
+  <Name>Project-NOMAD</Name>
+  <Repository>ghcr.io/hognut/unraid-project-nomad:latest</Repository>
+  <Registry>https://github.com/hognut/unraid-project-nomad/pkgs/container/unraid-project-nomad</Registry>
+  <Network>bridge</Network>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+
+  <Icon>https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/main/admin/public/favicon-512x512.png</Icon>
+  <WebUI>http://[IP]:8080</WebUI>
+
+  <Overview>Community-maintained Unraid integration for Project NOMAD, an offline-first knowledge and education server with Wikipedia, books, courses, maps, data tools, and optional local AI. This launcher deploys the official multi-container Project NOMAD stack.</Overview>
+  <Support>https://github.com/hognut/unraid-project-nomad/issues</Support>
+  <Project>https://www.projectnomad.us/</Project>
+  <TemplateURL>https://raw.githubusercontent.com/hognut/unraid-project-nomad/main/templates/project-nomad.xml</TemplateURL>
+  <ReadMe>https://raw.githubusercontent.com/hognut/unraid-project-nomad/main/README.md</ReadMe>
+  <Discord>https://discord.com/invite/crosstalksolutions</Discord>
+
+  <Category>Tools:Utilities</Category>
+  <ExtraSearchTerms>offline knowledge wikipedia education maps kiwix kolibri ollama local AI survival preparedness</ExtraSearchTerms>
+  <Requires>x86_64 Unraid host; internet access for the initial image/content downloads; substantial storage based on selected content. The app mounts the Docker socket read-write and launches child containers. Project NOMAD has no built-in authentication and must not be exposed directly to the internet. Port 8080 (Command Center), port 9999 (Dozzle), and ports used by optional child apps must be available.</Requires>
+  <Changes>2026-08-24: Initial community-maintained Unraid integration.</Changes>
+  <Date>2026-08-24</Date>
+  <Beta>true</Beta>
+  <License>Apache-2.0</License>
+
+  <Config Name="Appdata" Target="/config" Default="/mnt/user/appdata/project-nomad" Mode="rw" Description="Persistent Compose configuration, database, cache, and generated secrets." Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="Content Storage" Target="/storage" Default="/mnt/user/project-nomad" Mode="rw" Description="Large Project NOMAD content store for ZIM archives, AI models, maps, books, notes, and installed app data." Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="Docker Socket" Target="/var/run/docker.sock" Default="/var/run/docker.sock" Mode="rw" Description="Required to create and manage the official Project NOMAD stack and optional child apps. This grants host-level Docker control." Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="Command Center Port" Target="NOMAD_PORT" Default="8080" Description="Host port used by the Project NOMAD Command Center. The Community Apps WebUI shortcut assumes the default 8080." Type="Variable" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="Public URL" Target="NOMAD_URL" Default="" Description="URL used to reach the Command Center, for example http://192.168.1.10:8080. When blank, the launcher uses http://tower.local with the configured port." Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Dozzle Port" Target="NOMAD_DOZZLE_PORT" Default="9999" Description="Host port for Project NOMAD's read-only container log viewer." Type="Variable" Display="advanced" Required="true" Mask="false">9999</Config>
+  <Config Name="Refresh Compose File" Target="REFRESH_COMPOSE_FILE" Default="false" Description="Set true for one start to back up and replace the persisted Compose file with the copy bundled in this integration image. Return to false afterward." Type="Variable" Display="advanced" Required="true" Mask="false">false</Config>
+  <Config Name="Stop Stack With Launcher" Target="STOP_STACK_WITH_WRAPPER" Default="true" Description="When true, stopping this Community Apps container also stops Project NOMAD's core management containers." Type="Variable" Display="advanced" Required="true" Mask="false">true</Config>
+</Container>

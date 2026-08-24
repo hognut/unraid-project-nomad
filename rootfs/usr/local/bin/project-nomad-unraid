@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+readonly bundled_compose="/opt/project-nomad-unraid/compose.yml"
+readonly config_dir="/config"
+readonly compose_file="${config_dir}/compose.yml"
+readonly env_file="${config_dir}/.env"
+
+log() {
+  printf '[project-nomad-unraid] %s\n' "$*"
+}
+
+fatal() {
+  log "ERROR: $*"
+  exit 1
+}
+
+reject_newlines() {
+  local name="$1"
+  local value="$2"
+  if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+    fatal "${name} must not contain newline characters"
+  fi
+}
+
+escape_env_value() {
+  printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\$/\\$/g'
+}
+
+existing_hex_secret() {
+  local key="$1"
+  [[ -f "$env_file" ]] || return 0
+  sed -n "s/^${key}=\([0-9a-fA-F][0-9a-fA-F]*\)$/\1/p" "$env_file" | tail -n 1
+}
+
+random_secret() {
+  openssl rand -hex 32
+}
+
+wait_for_docker() {
+  local attempt
+  for attempt in $(seq 1 30); do
+    if docker info >/dev/null 2>&1; then
+      return 0
+    fi
+    log "Waiting for the Unraid Docker service (${attempt}/30)..."
+    sleep 2
+  done
+  fatal "Docker is not reachable through /var/run/docker.sock"
+}
+
+host_mount_source() {
+  local destination="$1"
+  docker inspect "$HOSTNAME" \
+    | jq -r --arg destination "$destination" \
+      '.[0].Mounts[] | select(.Destination == $destination) | .Source' \
+    | head -n 1
+}
+
+write_env_file() {
+  local host_config_path="$1"
+  local host_storage_path="$2"
+  local app_key db_root_password db_password port dozzle_port url temp_env
+
+  app_key="$(existing_hex_secret APP_KEY)"
+  db_root_password="$(existing_hex_secret MYSQL_ROOT_PASSWORD)"
+  db_password="$(existing_hex_secret DB_PASSWORD)"
+
+  [[ -n "$app_key" ]] || app_key="$(random_secret)"
+  [[ -n "$db_root_password" ]] || db_root_password="$(random_secret)"
+  [[ -n "$db_password" ]] || db_password="$(random_secret)"
+
+  port="${NOMAD_PORT:-8080}"
+  dozzle_port="${NOMAD_DOZZLE_PORT:-9999}"
+  url="${NOMAD_URL:-http://tower.local:${port}}"
+
+  [[ "$port" =~ ^[0-9]+$ ]] || fatal "NOMAD_PORT must be numeric"
+  [[ "$dozzle_port" =~ ^[0-9]+$ ]] || fatal "NOMAD_DOZZLE_PORT must be numeric"
+  reject_newlines NOMAD_URL "$url"
+  reject_newlines NOMAD_CONFIG_PATH "$host_config_path"
+  reject_newlines NOMAD_STORAGE_PATH "$host_storage_path"
+
+  temp_env="${env_file}.new"
+  umask 077
+  {
+    printf 'APP_KEY=%s\n' "$app_key"
+    printf 'MYSQL_ROOT_PASSWORD=%s\n' "$db_root_password"
+    printf 'DB_PASSWORD=%s\n' "$db_password"
+    printf 'NOMAD_CONFIG_PATH="%s"\n' "$(escape_env_value "$host_config_path")"
+    printf 'NOMAD_STORAGE_PATH="%s"\n' "$(escape_env_value "$host_storage_path")"
+    printf 'NOMAD_PORT=%s\n' "$port"
+    printf 'NOMAD_DOZZLE_PORT=%s\n' "$dozzle_port"
+    printf 'NOMAD_URL="%s"\n' "$(escape_env_value "$url")"
+  } >"$temp_env"
+  mv "$temp_env" "$env_file"
+}
+
+install_compose_file() {
+  if [[ "${REFRESH_COMPOSE_FILE:-false}" == "true" && -f "$compose_file" ]]; then
+    local backup
+    backup="${compose_file}.backup.$(date -u +%Y%m%dT%H%M%SZ)"
+    cp "$compose_file" "$backup"
+    log "Backed up the existing Compose file to ${backup}"
+    cp "$bundled_compose" "$compose_file"
+    log "Refreshed the Compose file from the integration image"
+  elif [[ ! -f "$compose_file" ]]; then
+    cp "$bundled_compose" "$compose_file"
+    log "Installed the initial Compose file"
+  fi
+}
+
+shutdown() {
+  trap - TERM INT
+  if [[ "${STOP_STACK_WITH_WRAPPER:-true}" == "true" ]]; then
+    log "Stopping the Project NOMAD management stack..."
+    "${compose_cmd[@]}" down --remove-orphans || true
+  else
+    log "Leaving the Project NOMAD management stack running"
+  fi
+  exit 0
+}
+
+mkdir -p "$config_dir" /storage/logs
+wait_for_docker
+
+host_config_path="$(host_mount_source /config)"
+host_storage_path="$(host_mount_source /storage)"
+[[ -n "$host_config_path" && "$host_config_path" != "null" ]] \
+  || fatal "The Unraid appdata path must be mounted at /config"
+[[ -n "$host_storage_path" && "$host_storage_path" != "null" ]] \
+  || fatal "The Project NOMAD content path must be mounted at /storage"
+
+install_compose_file
+write_env_file "$host_config_path" "$host_storage_path"
+
+compose_cmd=(docker compose --env-file "$env_file" -f "$compose_file")
+trap shutdown TERM INT
+
+log "Checking for newer official Project NOMAD stack images..."
+if ! "${compose_cmd[@]}" pull; then
+  log "Image refresh failed; continuing with locally cached images so offline restarts still work"
+fi
+
+log "Starting the Project NOMAD management stack..."
+"${compose_cmd[@]}" up -d --remove-orphans
+log "Project NOMAD is available at ${NOMAD_URL:-http://tower.local:${NOMAD_PORT:-8080}}"
+
+while true; do
+  sleep 30 &
+  wait $!
+done

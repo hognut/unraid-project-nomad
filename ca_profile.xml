@@ -1,0 +1,9 @@
+<CommunityApplications>
+  <Profile>
+    Community-maintained Unraid integration for Project NOMAD. The repository publishes a one-click launcher for the official Project NOMAD multi-container stack. Use the repository issue tracker for Unraid-specific installation and template support; use the upstream Project NOMAD community for application questions.
+  </Profile>
+  <Icon>https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/main/admin/public/favicon-512x512.png</Icon>
+  <WebPage>https://github.com/hognut/unraid-project-nomad</WebPage>
+  <Forum>https://github.com/hognut/unraid-project-nomad/issues</Forum>
+  <Discord>https://discord.com/invite/crosstalksolutions</Discord>
+</CommunityApplications>

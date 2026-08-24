@@ -1,0 +1,21 @@
+Project NOMAD for Unraid
+Copyright 2026 Project NOMAD for Unraid contributors
+
+This product includes an adapted Docker Compose configuration from Project NOMAD:
+https://github.com/Crosstalk-Solutions/project-nomad
+
+Project NOMAD is licensed under the Apache License, Version 2.0.
+Copyright Crosstalk Solutions, LLC and Project NOMAD contributors.
+
+Modifications made by this integration include:
+
+- host paths supplied from Unraid bind mounts;
+- persisted generated application and database secrets;
+- a wrapper lifecycle tied to the Unraid Community Apps container;
+- best-effort image refresh that permits restart from cached images while offline; and
+- Community Apps metadata and documentation.
+
+Project NOMAD names, logos, and trademarks belong to their respective owners. This is
+a community-maintained compatibility integration and is not an official Project NOMAD
+distribution or an endorsement by Crosstalk Solutions, LLC, Lime Technology, Inc., or
+Unraid.
